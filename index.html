@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bills">
+<title>Bills and Debts</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--ink:#17191f;--dim:#626876;--line:#e2e4ea;--accent:#3b5bdb;--ok:#1f8a4c;--warn:#b35c00;--now:#eef1ff}
+@media (prefers-color-scheme:dark){:root{--bg:#101217;--card:#191c23;--ink:#eceef3;--dim:#9aa1b1;--line:#2b2f3a;--accent:#8ea2ff;--ok:#4cc27e;--warn:#ffa94d;--now:#222946}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+header{position:sticky;top:0;z-index:2;background:var(--bg);padding:calc(8px + env(safe-area-inset-top)) 12px 8px;border-bottom:1px solid var(--line)}
+.wrap{max-width:640px;margin:0 auto}
+main{padding:12px 12px calc(32px + env(safe-area-inset-bottom))}
+button,.btn,input,select{font:inherit;color:inherit}
+button,.btn{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer}
+.primary{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:600}
+input,select{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 8px;width:100%}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
+.tabs button{padding:8px 4px;font-size:.9rem}
+.tabs button[aria-selected=true]{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:600}
+.month{display:flex;align-items:center;justify-content:space-between}
+.month b{font-size:1.1rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:12px;overflow:hidden}
+.sum{padding:14px}
+.sum .big{font-size:1.7rem;font-weight:700}
+.dim{color:var(--dim);font-size:.85rem}
+.bar{height:8px;border-radius:4px;background:var(--line);margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ok)}
+h2{font-size:.95rem;margin:18px 2px 8px;display:flex;justify-content:space-between}
+.row{display:flex;align-items:center;gap:12px;padding:11px 14px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row .grow{flex:1;min-width:0}
+.row.done .name{text-decoration:line-through;color:var(--dim)}
+.row .edit{border:0;background:none;padding:4px 2px;text-align:right}
+input.sw{appearance:none;width:44px;height:26px;border-radius:13px;background:var(--line);border:0;padding:0;position:relative;flex:none;cursor:pointer}
+input.sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:left .15s}
+input.sw:checked{background:var(--ok)}
+input.sw:checked::after{left:21px}
+input.sw:disabled{opacity:.35}
+details summary{list-style:none;cursor:pointer;padding:12px 14px;display:flex;gap:10px;align-items:center}
+details summary::-webkit-details-marker{display:none}
+details summary::after{content:"▾";color:var(--dim)}
+details[open] summary::after{content:"▴"}
+table{width:100%;border-collapse:collapse;font-size:.82rem}
+th,td{padding:7px 2px;border-top:1px solid var(--line);text-align:right;vertical-align:middle}
+th{color:var(--dim);font-weight:500}
+th:first-child,td:first-child{padding-left:8px;text-align:left}
+th:nth-child(2),td:nth-child(2){text-align:left}
+th:last-child,td:last-child{padding-right:8px}
+td input[type=number]{width:58px;padding:4px 5px;text-align:right}
+td button{border:0;background:none;padding:0;text-align:left;text-decoration:underline dotted}
+tr.now{background:var(--now)}
+.line{display:flex;justify-content:space-between;gap:12px;margin-top:6px}
+.short{color:var(--warn)}.spare{color:var(--ok)}
+td input[type=number]{-moz-appearance:textfield;appearance:textfield}
+td input::-webkit-inner-spin-button{display:none}
+table input.sw{width:36px;height:22px}
+table input.sw::after{width:16px;height:16px}
+table input.sw:checked::after{left:17px}
+th:first-child,td:first-child{width:42px}
+td button,td:last-child{white-space:nowrap}
+.split td input[type=number]{width:54px}
+.split th{line-height:1.2}
+.split tr.sub td{border-top:0;padding-top:0;text-align:left;white-space:normal}
+.flag{color:var(--warn);font-size:.75rem;display:block}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;width:min(92vw,380px);padding:16px}
+dialog::backdrop{background:#0008}
+dialog label{display:block;margin:10px 0;font-size:.85rem;color:var(--dim)}
+.actions{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tab-bills">Bills</button>
+    <button role="tab" id="tab-debts">Debts</button>
+    <button role="tab" id="tab-tracker">Month tracker</button>
+    <button role="tab" id="tab-agency">Agency debt</button>
+  </div>
+  <div class="month"><button id="prev" aria-label="Previous month">‹</button><b id="month"></b><button id="next" aria-label="Next month">›</button></div>
+</div></header>
+<main class="wrap" id="main"></main>
+<dialog id="dlg"></dialog>
+<input type="file" id="file" accept=".json,application/json" hidden>
+<script>
+'use strict';
+const KEY = 'bills-and-debts-v1';
+const GROUPS = {manual:'Manual payments', abound:'Abound pot', pot:'Debt pot'};
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const gbp = n => new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP'}).format(n);
+const ym = d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0');
+const addMonths = (m,k) => { const [y,mo] = m.split('-').map(Number); return ym(new Date(y,mo-1+k,1)); };
+const label = (m,short) => { const [y,mo] = m.split('-').map(Number);
+  return new Date(y,mo-1,1).toLocaleDateString('en-GB', {month: short ? 'short' : 'long', year:'numeric'}); };
+const tiny = m => label(m,true).replace(/ 20(\d\d)$/, ' ’$1'); // "Jan ’27", to fit narrow tables
+const sum = (a,f) => a.reduce((t,x) => t + f(x), 0);
+
+let state = null, tab = 'bills', month = ym(new Date()), open = new Set(), saveFailed = false;
+try { state = JSON.parse(localStorage.getItem(KEY)); } catch(e) {}
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(state)); saveFailed = false; } catch(e) { saveFailed = true; } }
+
+/* ---------- calculations ---------- */
+const agencyTotal = pm => sum(state.data.agency || [], a => a.payments[pm] || 0);
+
+// Amount of a bill in month m, or null if it isn't charged that month.
+function billAmount(b, m, inc){
+  if (b.topUp) { // whatever is needed to bring the joint bills (not rent) up to the planned total
+    if (m < b.topUp.from) return null;
+    const others = sum(state.data.joint.filter(x => !x.topUp && !x.outsideTarget), x => billAmount(x, m, inc) || 0);
+    const gap = rise(b.topUp.amount, b.topUp.increaseFrom, '', m, inc) - others;
+    return gap > 0.005 ? gap : null;
+  }
+  if (b.fromAgency) return agencyTotal(addMonths(m,-1)) || null; // paid on the 1st after payday
+  if (b.start && m < b.start) return null;
+  if (b.end && m > b.end) return null;
+  if (b.yearly && Number(m.slice(5)) !== b.yearly) return null;
+  let amount = b.amount, since = '';
+  for (const c of b.changes || []) if (c.from <= m && c.from >= since) { amount = c.amount; since = c.from; }
+  return rise(amount, b.increaseFrom, since, m, inc);
+}
+
+// Yearly percentage rise, each one rounded up to the next 50p.
+function rise(amount, from, since, m, inc){
+  if (!from || !inc || !inc.percent) return amount;
+  for (let y = Number(from.slice(0,4)); ; y++) {
+    const at = y + '-' + String(inc.month).padStart(2,'0');
+    if (at > m) return amount;
+    if (at >= from && at > since) amount = Math.ceil(amount * (1 + inc.percent/100) * 2 - 1e-7) / 2;
+  }
+}
+
+// Month-by-month rows for one debt. Debts with an opening balance track interest.
+function schedule(d){
+  let bal = null;
+  return Object.keys(d.months).sort().map(m => {
+    const r = d.months[m], pay = r.pay || 0;
+    const out = {m, r, pay, interest:null, balance:null, low:null};
+    if (d.opening != null && m >= d.from) {
+      if (bal === null) bal = d.opening;
+      const start = bal + (r.added || 0); // new spending is charged interest too, as in the sheet
+      const interest = r.interest != null ? r.interest : r.fee != null ? r.fee : start * (r.rate || 0);
+      if (r.min && start > 0) {
+        const min = r.min * (d.minOnTotal ? start + interest : start);
+        if (pay + (r.other || 0) < min - 0.005) out.low = min;
+      }
+      bal = Math.max(0, start + interest - pay - (r.other || 0));
+      out.interest = interest; out.balance = bal; out.start = start;
+    }
+    return out;
+  });
+}
+
+const paidSet = (kind, m) => ((state.paid[kind] ||= {})[m] ||= {});
+const isPaid = (kind, m, id) => !!state.paid[kind]?.[m]?.[id];
+
+// What is still owed: balance after the latest ticked month, or for plain plans the unticked payments.
+function owed(d, rows){
+  if (d.opening == null) return sum(rows.filter(x => !isPaid('debts', x.m, d.id)), x => x.pay);
+  const ticked = rows.filter(x => x.balance !== null && isPaid('debts', x.m, d.id));
+  return ticked.length ? ticked[ticked.length-1].balance : d.opening;
+}
+
+const SECTIONS = [['personal','Personal bills'],['joint','Joint bills'],['living','Food budgets']];
+// Debt Payments leaves on the 1st after payday, so a month's pay covers the one due at the start of the next month.
+const billsTotal = m => sum(SECTIONS.flatMap(([k]) => state.data[k] || []).filter(b => !b.fromAgency), b => billAmount(b, m, state.data.increase) || 0) + agencyTotal(m);
+const debtsTotal = m => sum(state.data.debts, d => d.months[m]?.pay || 0); // your share only
+const wage = m => state.wages?.[m];
+
+/* ---------- views ---------- */
+const verdict = n => n < -0.005 ? `<span class="short">Short by ${gbp(-n)}</span>` : `<span class="spare">${gbp(Math.max(0,n))} spare</span>`;
+const line = (name, value) => `<div class="line"><span>${name}</span><span>${value}</span></div>`;
+
+function payCard(){
+  const w = wage(month), bills = billsTotal(month), debts = debtsTotal(month);
+  return `<div class="card sum"><label class="dim">Pay for ${label(month)} (£)
+      <input type="number" inputmode="decimal" step="0.01" min="0" data-wage value="${w ?? ''}" placeholder="Enter your pay"></label>` +
+    (w == null ? '' : line('Bills and food', '−' + gbp(bills)) + (agencyTotal(month) ? `<div class="dim">Includes ${gbp(agencyTotal(month))} Debt Payments due 1 ${label(addMonths(month,1))}</div>` : '') + line('Left for debts', gbp(w - bills)) +
+      line('Debt payments', '−' + gbp(debts)) + `<div class="big">${verdict(w - bills - debts)}</div>`) + `</div>`;
+}
+
+function fundsCard(){
+  const w = wage(month);
+  if (w == null) return `<div class="card sum"><div class="dim">Enter your pay for ${label(month)} on the Bills tab to see what is left for debts.</div></div>`;
+  const funds = w - billsTotal(month), debts = debtsTotal(month);
+  return `<div class="card sum">${line('Left from pay after bills', gbp(funds))}${line('Debt payments', '−' + gbp(debts))}
+    <div class="big">${verdict(funds - debts)}</div></div>`;
+}
+
+function summary(title, total, paid, count){
+  const left = Math.max(0, total - paid);
+  return `<div class="card sum"><div class="dim">${title}</div>
+    <div class="big">${count && left < 0.005 ? 'All paid ✓' : gbp(left) + ' to pay'}</div>
+    <div class="dim">${gbp(paid)} paid of ${gbp(total)}</div>
+    <div class="bar"><i style="width:${total ? Math.min(100, paid/total*100) : 0}%"></i></div></div>`;
+}
+
+function billsView(){
+  const data = state.data;
+  const list = key => data[key].map(b => ({b, amount: billAmount(b, month, data.increase)}))
+    .filter(x => x.amount !== null).sort((a,b) => (a.b.day || 0) - (b.b.day || 0));
+  const sections = SECTIONS.filter(([key]) => data[key]).map(([key,title]) => ({key,title,items:list(key)}));
+  const all = sections.flatMap(s => s.items);
+  const paid = x => isPaid('bills', month, x.b.id);
+  let html = payCard() + summary('Bills this month', sum(all, x => x.amount), sum(all.filter(paid), x => x.amount), all.filter(x => x.amount > 0).length);
+  for (const s of sections) {
+    html += `<h2><span>${s.title}</span><span>${gbp(sum(s.items, x => x.amount))}</span></h2><div class="card">` +
+      s.items.map(x => `<div class="row ${paid(x) ? 'done' : ''}">
+        <input type="checkbox" class="sw" data-bill="${esc(x.b.id)}" aria-label="${esc(x.b.name)} paid" ${paid(x) ? 'checked' : ''} ${x.amount ? '' : 'disabled'}>
+        <div class="grow"><div class="name">${esc(x.b.name)}</div>
+          <div class="dim">${[x.b.day ? 'Due ' + ordinal(x.b.day) : '', esc(x.b.note || '')].filter(Boolean).join(' · ')}</div></div>
+        <button class="edit" data-edit-bill="${esc(x.b.id)}" data-section="${s.key}" aria-label="Edit ${esc(x.b.name)}">${x.amount ? gbp(x.amount) : 'Free'} ✎</button>
+      </div>`).join('') + `</div><button data-add-bill="${s.key}">+ Add bill</button>`;
+  }
+  return html;
+}
+const ordinal = n => n + (n%100 >= 11 && n%100 <= 13 ? 'th' : ['th','st','nd','rd'][n%10] || 'th');
+
+function debtsView(){
+  const debts = state.data.debts.map(d => { const rows = schedule(d); return {d, rows, now: rows.find(x => x.m === month), owed: owed(d, rows)}; });
+  const due = debts.filter(x => x.now && x.now.pay > 0);
+  const paid = x => isPaid('debts', month, x.d.id);
+  let html = fundsCard() + summary('Your debt payments this month', sum(due, x => x.now.pay), sum(due.filter(paid), x => x.now.pay), due.length);
+  html += `<div class="card sum"><div class="dim">Total still owed</div><div class="big">${gbp(sum(debts, x => x.owed))}</div>
+    <div class="dim">Balances with interest, plus unticked planned payments for the rest.</div></div>`;
+  for (const [g,title] of Object.entries(GROUPS)) {
+    const items = debts.filter(x => x.d.group === g);
+    if (!items.length) continue;
+    html += `<h2><span>${title}</span><span>${gbp(sum(items, x => x.owed))}</span></h2>`;
+    html += items.map(x => debtCard(x)).join('');
+  }
+  return html;
+}
+
+function debtCard({d, rows, now, owed}){
+  const hasBal = d.opening != null;
+  const nowTxt = now && now.pay ? gbp(now.pay) + (isPaid('debts', month, d.id) ? ' paid ✓' : ' due') : 'Nothing due';
+  const end = hasBal ? rows.find(x => x.balance !== null && x.balance < 0.5) : null;
+  const last = rows[rows.length-1];
+  const outlook = !hasBal ? (last ? 'Plan ends ' + label(last.m,true) : '')
+    : end ? 'Cleared ' + label(end.m,true) : gbp(last.balance) + ' left after ' + label(last.m,true);
+  const split = d.otherLabel;
+  const box = (x, key, attr, who) => `<td><input type="number" inputmode="decimal" step="0.01" min="0" value="${x.r[key] || 0}" data-${attr}="${esc(d.id)}" data-m="${x.m}" aria-label="${esc(who)} ${label(x.m)}"></td>`;
+  const body = rows.map(x => {
+    const extra = [];
+    if (split) extra.push(`Total ${gbp(x.pay + (x.r.other || 0))}`);
+    if (split && x.interest !== null) extra.push(`Interest ${gbp(x.interest)}`);
+    if (x.r.added) extra.push(`${gbp(x.r.added)} added`);
+    if (x.r.note) extra.push(esc(x.r.note));
+    const cls = x.m === month ? 'now' : '';
+    const notes = (extra.length ? `<span class="dim" style="display:block">${extra.join(' · ')}</span>` : '')
+      + (x.low ? `<span class="flag">Below min ${gbp(x.low)}</span>` : '');
+    return `<tr class="${cls}">
+      <td><input type="checkbox" class="sw" data-debt="${esc(d.id)}" data-m="${x.m}" aria-label="Paid ${label(x.m)}" ${isPaid('debts', x.m, d.id) ? 'checked' : ''}></td>
+      <td><button data-row="${esc(d.id)}" data-m="${x.m}">${tiny(x.m)}</button>
+        ${split ? '' : notes}</td>
+      ${box(x, 'pay', 'pay', split ? 'I pay' : 'Payment')}${split ? box(x, 'other', 'other', split + ' pays') : ''}
+      ${hasBal ? `${split ? '' : `<td>${x.interest === null ? '–' : gbp(x.interest)}</td>`}<td>${x.balance === null ? '–' : gbp(x.balance)}</td>` : ''}
+    </tr>` + (split && notes ? `<tr class="sub ${cls}"><td></td><td colspan="4">${notes}</td></tr>` : '');
+  }).join('');
+  return `<details class="card" data-id="${esc(d.id)}" ${open.has(d.id) ? 'open' : ''}>
+    <summary><div style="flex:1"><div><b>${esc(d.name)}</b></div><div class="dim">${nowTxt} · ${outlook}</div></div><b>${gbp(owed)}</b></summary>
+    <table class="${split ? 'split' : ''}"><thead><tr><th>Paid</th><th>Month</th>${split ? `<th>I pay</th><th>${esc(split)} pays</th>` : '<th>Payment</th>'}${hasBal ? (split ? '' : '<th>Interest</th>') + '<th>Left</th>' : ''}</tr></thead><tbody>${body}</tbody></table>
+    <div class="row"><button data-add-month="${esc(d.id)}">+ Add next month</button></div></details>`;
+}
+
+function trackerView(){
+  const items = state.data.tracker;
+  if (!items) return `<div class="card sum"><p class="dim">No month tracker figures yet. Import <code>month-tracker.json</code> to add them.</p></div>`;
+  const due = items.filter(p => p.months[month]);
+  let html = `<div class="card sum"><div class="dim">Credit products this month</div><div class="big">${gbp(sum(due, p => p.months[month].pay))}</div>
+    <div class="dim">${due.length} active</div></div>`;
+  for (const p of items) {
+    const keys = Object.keys(p.months).sort(), first = keys[0], end = keys[keys.length-1];
+    const total = p.months[end].n, now = p.months[month];
+    const n = now ? now.n : month > end ? total : month < first ? p.months[first].n - 1 : 0;
+    const status = now ? `Payment ${now.n} of ${total} · ${total - now.n} left after this`
+      : month > end ? 'Finished' : month < first ? 'Not in tracker yet' : 'Nothing this month';
+    html += `<details class="card" data-id="t:${esc(p.name)}" ${open.has('t:'+p.name) ? 'open' : ''}>
+      <summary><div style="flex:1"><b>${esc(p.name)}</b><div class="dim">${status}</div><div class="dim">Last payment ${label(end,true)}</div>
+        <div class="bar"><i style="width:${total ? n/total*100 : 0}%"></i></div></div><b>${now ? gbp(now.pay) : '–'}</b></summary>
+      <table><thead><tr><th>No.</th><th>Month</th><th>Payment</th></tr></thead><tbody>` +
+      keys.map(m => `<tr class="${m === month ? 'now' : ''}"><td>${p.months[m].n}</td><td>${label(m,true)}</td><td>${gbp(p.months[m].pay)}</td></tr>`).join('') +
+      `</tbody></table></details>`;
+  }
+  return html;
+}
+
+function agencyView(){
+  const accounts = state.data.agency;
+  if (!accounts) return `<div class="card sum"><p class="dim">No agency debt figures yet. Import your latest <code>my-data.json</code>.</p></div>`;
+  const months = [...new Set(accounts.flatMap(a => Object.keys(a.payments)))].sort();
+  const paid = pm => isPaid('bills', addMonths(pm,1), 'collectors');
+  const done = a => sum(months.filter(paid), m => a.payments[m] || 0);
+  const owedNow = a => Math.max(0, a.opening - done(a));
+  const due = agencyTotal(addMonths(month,-1));
+  let html = `<div class="card sum"><div class="dim">Agency debt still owed</div><div class="big">${gbp(sum(accounts, owedNow))}</div>
+    <div class="dim">Due 1 ${label(month)}: ${due ? gbp(due) + (paid(addMonths(month,-1)) ? ' paid ✓' : ' to pay') : 'nothing'}</div></div>`;
+  for (const [i,a] of accounts.entries()) {
+    let left = a.opening;
+    const rows = Object.keys(a.payments).sort().map(pm => {
+      left = Math.max(0, left - a.payments[pm]);
+      const due = addMonths(pm,1);
+      return `<tr class="${due === month ? 'now' : ''}"><td>${paid(pm) ? '✓' : ''}</td><td>${label(due,true)}</td>
+        <td><input type="number" inputmode="decimal" step="0.01" min="0" value="${a.payments[pm]}" data-agency="${i}" data-m="${pm}" aria-label="${esc(a.name)} payment ${label(due)}"></td><td>${gbp(left)}</td></tr>`;
+    }).join('');
+    const end = addMonths(Object.keys(a.payments).sort().pop(), 1);
+    html += `<details class="card" data-id="a:${i}" ${open.has('a:'+i) ? 'open' : ''}>
+      <summary><div style="flex:1"><b>${esc(a.name)}</b><div class="dim">${left < 0.005 ? 'Clears ' + label(end,true) : gbp(left) + ' left after ' + label(end,true)}</div></div><b>${gbp(owedNow(a))}</b></summary>
+      <table><thead><tr><th>Paid</th><th>Due</th><th>Payment</th><th>Left</th></tr></thead><tbody>${rows}</tbody></table></details>`;
+  }
+  return html + `<h2><span>Monthly schedule</span></h2><div class="card">` + months.map(pm => {
+    const m = addMonths(pm,1);
+    return `<div class="row ${paid(pm) ? 'done' : ''}"><input type="checkbox" class="sw" data-due="${m}" aria-label="Paid ${label(m)}" ${paid(pm) ? 'checked' : ''}>
+      <div class="grow name">1 ${label(m)}</div><span>${gbp(agencyTotal(pm))}</span></div>`;
+  }).join('') + `</div>`;
+}
+
+function render(){
+  $('#month').textContent = label(month);
+  for (const t of ['bills','debts','tracker','agency']) $('#tab-'+t).setAttribute('aria-selected', t === tab);
+  if (!state) {
+    $('#main').innerHTML = `<div class="card sum"><p><b>Add your figures</b></p>
+      <p class="dim">Choose your <code>my-data.json</code> file. It stays in this browser and is never uploaded.</p>
+      <button class="primary" data-act="import">Import data file</button></div>`;
+    return;
+  }
+  $('#main').innerHTML = (saveFailed ? '<div class="card sum flag">This browser is not saving changes. Export a backup before you close it.</div>' : '')
+    + ({bills:billsView, debts:debtsView, tracker:trackerView, agency:agencyView})[tab]()
+    + `<div class="tools"><button data-act="export">Export backup</button><button data-act="import">Import</button><button data-act="wipe">Erase from this device</button></div>`;
+}
+
+/* ---------- editing ---------- */
+function form(title, fields, onSave, onDelete){
+  const dlg = $('#dlg');
+  dlg.innerHTML = `<form method="dialog"><b>${esc(title)}</b>` +
+    fields.map(f => `<label>${f.label}<input name="${f.name}" type="${f.type || 'number'}" ${f.type ? '' : 'step="0.01" inputmode="decimal"'} value="${esc(f.value)}" ${f.required ? 'required' : ''}></label>`).join('') +
+    `<div class="actions">${onDelete ? '<button type="button" id="del">Delete</button>' : ''}<button type="button" id="cancel">Cancel</button><button class="primary" value="ok">Save</button></div></form>`;
+  const f = dlg.querySelector('form');
+  f.onsubmit = e => { e.preventDefault(); onSave(Object.fromEntries(new FormData(f))); save(); dlg.close(); render(); };
+  dlg.querySelector('#cancel').onclick = () => dlg.close();
+  if (onDelete) dlg.querySelector('#del').onclick = () => { if (confirm('Delete this bill for every month?')) { onDelete(); save(); dlg.close(); render(); } };
+  dlg.showModal();
+}
+
+function editBill(section, id){
+  const list = state.data[section], b = list.find(x => x.id === id);
+  if (b?.fromAgency) { tab = 'agency'; render(); return; }
+  if (b?.topUp) {
+    form(b.name, [{name:'amount', label:'Planned total for joint bills, excluding rent, from ' + label(b.topUp.from) + ' (£)', value:b.topUp.amount, required:true}],
+      v => { b.topUp.amount = Number(v.amount); });
+    return;
+  }
+  const current = b ? billAmount(b, month, state.data.increase) : '';
+  form(b ? b.name : 'New bill', [
+    {name:'name', label:'Name', type:'text', value:b?.name ?? '', required:true},
+    {name:'amount', label:'Amount (£), from ' + label(month) + ' onwards', value:current, required:true},
+    {name:'day', label:'Day of the month', value:b ? b.day ?? '' : 1, required:section !== 'living'},
+    {name:'note', label:'Note', type:'text', value:b?.note ?? ''}
+  ], v => {
+    const amount = Number(v.amount), target = b || {id:'b' + Date.now(), amount};
+    Object.assign(target, {name:v.name, day:v.day === '' ? null : Math.min(31, Math.max(1, Math.round(Number(v.day)) || 1)), note:v.note});
+    if (!b) list.push(target);
+    else if (amount !== current) {
+      // keep earlier months as they were
+      target.changes = (target.changes || []).filter(c => c.from !== month).concat({from:month, amount});
+    }
+  }, b ? () => list.splice(list.indexOf(b), 1) : null);
+}
+
+function editRow(d, m){
+  const r = d.months[m], x = schedule(d).find(y => y.m === m);
+  const fields = [{name:'pay', label:'Payment (£)', value:r.pay}];
+  if (x.balance !== null) fields.push(
+    {name:'interest', label:'Interest or charges (£). Leave blank to work it out', value:r.interest ?? r.fee ?? ''},
+    {name:'added', label:'New spending added (£)', value:r.added ?? ''},
+    {name:'other', label:'Paid by ' + (d.otherLabel || 'someone else') + ' (£)', value:r.other ?? ''});
+  fields.push({name:'note', label:'Note', type:'text', value:r.note ?? ''});
+  form(d.name + ', ' + label(m), fields, v => {
+    r.pay = Number(v.pay) || 0;
+    if ('interest' in v) {
+      const was = String(r.interest ?? r.fee ?? '');
+      if (v.interest !== was) { delete r.fee; if (v.interest === '') delete r.interest; else r.interest = Number(v.interest); }
+      for (const k of ['added','other']) if (Number(v[k])) r[k] = Number(v[k]); else delete r[k];
+    }
+    if (v.note) r.note = v.note; else delete r.note;
+  });
+}
+
+function addMonth(d){
+  const keys = Object.keys(d.months).sort(), last = keys[keys.length-1];
+  const prev = d.months[last] || {};
+  const next = {pay: prev.pay || 0};
+  for (const k of ['rate','min','fee']) if (prev[k] != null) next[k] = prev[k];
+  d.months[last ? addMonths(last,1) : month] = next;
+}
+
+/* ---------- import and export ---------- */
+function valid(s){
+  const d = s?.data;
+  return d?.app === 'bills-and-debts' && ['personal','joint','debts'].every(k => Array.isArray(d[k])) && d.debts.every(x => x.months);
+}
+$('#file').onchange = async e => {
+  const file = e.target.files[0]; e.target.value = '';
+  if (!file) return;
+  try {
+    const next = JSON.parse(await file.text());
+    if (next?.app === 'bills-and-debts' && Array.isArray(next.tracker)) {
+      if (!state) { alert('Import my-data.json first, then this file.'); return; }
+      state.data.tracker = next.tracker; save(); render(); return;
+    }
+    if (!valid(next)) throw new Error();
+    if (state && !confirm('Replace the figures on this device with this file?')) return;
+    // a fresh data file has no ticks, so keep the ones already here; a backup brings its own
+    state = {data: next.data, paid: Object.keys(next.paid || {}).length ? next.paid : state?.paid || {}, wages: next.wages || state?.wages || {}};
+    save(); render();
+  } catch(err) { alert('That file is not a Bills and Debts data file.'); }
+};
+function exportData(){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 1)], {type:'application/json'}));
+  a.download = 'bills-backup-' + new Date().toISOString().slice(0,10) + '.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+/* ---------- events ---------- */
+$('#tab-bills').onclick = () => { tab = 'bills'; render(); };
+$('#tab-debts').onclick = () => { tab = 'debts'; render(); };
+$('#tab-tracker').onclick = () => { tab = 'tracker'; render(); };
+$('#tab-agency').onclick = () => { tab = 'agency'; render(); };
+$('#prev').onclick = () => { month = addMonths(month,-1); render(); };
+$('#next').onclick = () => { month = addMonths(month,1); render(); };
+const debt = id => state.data.debts.find(d => d.id === id);
+$('#main').addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.bill) paidSet('bills', month)[t.dataset.bill] = t.checked;
+  else if (t.dataset.debt) paidSet('debts', t.dataset.m)[t.dataset.debt] = t.checked;
+  else if (t.dataset.due) paidSet('bills', t.dataset.due).collectors = t.checked;
+  else if (t.dataset.agency) state.data.agency[t.dataset.agency].payments[t.dataset.m] = Math.max(0, Number(t.value) || 0);
+  else if (t.dataset.wage !== undefined) { state.wages ||= {}; if (t.value === '') delete state.wages[month]; else state.wages[month] = Math.max(0, Number(t.value) || 0); }
+  else if (t.dataset.other) debt(t.dataset.other).months[t.dataset.m].other = Math.max(0, Number(t.value) || 0);
+  else if (t.dataset.pay) debt(t.dataset.pay).months[t.dataset.m].pay = Math.max(0, Number(t.value) || 0);
+  else return;
+  save(); render();
+});
+$('#main').addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  const ds = t.dataset;
+  if (ds.act === 'import') $('#file').click();
+  else if (ds.act === 'export') exportData();
+  else if (ds.act === 'wipe') { if (confirm('Erase all figures and ticks from this device? Export a backup first if you want to keep them.')) { try { localStorage.removeItem(KEY); } catch(err) {} state = null; render(); } }
+  else if (ds.editBill) editBill(ds.section, ds.editBill);
+  else if (ds.addBill) editBill(ds.addBill);
+  else if (ds.row) editRow(debt(ds.row), ds.m);
+  else if (ds.addMonth) { addMonth(debt(ds.addMonth)); save(); render(); }
+});
+$('#main').addEventListener('toggle', e => {
+  const id = e.target.dataset.id; if (id) e.target.open ? open.add(id) : open.delete(id);
+}, true);
+render();
+</script>
+</body>
+</html>
